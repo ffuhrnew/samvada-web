@@ -1,0 +1,18 @@
+{
+  "name": "samvada-web",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Web UI for the samvada Reticulum/LXMF core (pure API client)",
+  "license": "Apache-2.0",
+  "author": "Friedrich Fuhr",
+  "repository": { "type": "git", "url": "https://github.com/ffuhrnew/samvada-web" },
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test \"tests/**/*.test.js\""
+  },
+  "dependencies": { "vue": "3.5.13" },
+  "devDependencies": { "@vitejs/plugin-vue": "5.2.1", "vite": "6.0.7" }
+}

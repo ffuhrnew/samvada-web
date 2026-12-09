@@ -1,0 +1,45 @@
+# samvada-web
+
+Web UI (Vue 3 + Vite) for [samvada](https://github.com/ffuhrnew/samvada), a Reticulum / LXMF client core with plugins.
+
+The web UI is a **pure client of the core API** (HTTP `/api/v1` + WebSocket `/ws`). It is a static app:
+conversations, network/announce list, settings with plugin switches, and one sidebar entry per enabled plugin page.
+If the core runs with `--token`, the page asks for the token once and sends it with every call.
+
+## Develop
+
+    npm install
+    npm run dev          # http://localhost:5173, proxies /api and /ws to the core
+    npm test             # Micron parser tests (node:test)
+    npm run build        # static files in dist/
+
+The core address for `dev` and `preview` comes from `SAMVADA_URL` (default `http://127.0.0.1:8000`), e.g.
+`SAMVADA_URL=http://10.10.10.156:8000 npm run dev -- --host` to reach a test container from another machine.
+
+## Serve
+
+The UI and the API must share one origin, because the core rejects cross-origin requests. Two ways:
+
+1. **From the core** (planned): `samvada --ui-dir /path/to/samvada-web/dist` serves the UI next to the API.
+2. **Any web server** that serves `dist/` and proxies `/api` and `/ws` (WebSocket) to the core,
+   e.g. Caddy: `handle /api/* { reverse_proxy core:8000 }`, `handle /ws { reverse_proxy core:8000 }`, `file_server`.
+   For a quick look, `npm run preview` does exactly that.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `src/api.js` | API client, WebSocket events, shared state |
+| `src/App.vue`, `src/components/` | views: conversations, network, settings, plugin pages, Micron |
+| `src/micron.js` | Micron markup parser, front-end independent |
+| `tests/` | unit tests |
+
+## Contract
+
+The API is defined by the core repo. Until API v1 is written down there (OpenAPI + event docs),
+the reference is the core's `src/samvada/api.py` on `main`. This repo must only use what the API offers;
+missing features are requested in the core, not worked around here.
+
+## License
+
+Apache-2.0, see `LICENSE` and `NOTICE` (with a note on Reticulum by Mark Qvist).

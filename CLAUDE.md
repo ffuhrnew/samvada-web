@@ -1,0 +1,9 @@
+# samvada-web – notes for Claude
+
+- Answer the user in German; code, comments, commits in English (comments explain what / why / how). Tests.
+- This repo is ONLY the web UI (static Vue app). It talks to the core via /api and /ws on its own origin.
+- Contract: core repo ffuhrnew/samvada (API v1 docs once written; until then `src/samvada/api.py` on main).
+  Gaps in the API → note them for the core, don't work around them here.
+- Test: `npm install && npm test && npm run build`. Manual check: `npm run preview` against a core.
+- Shared test containers: web uses samvada-three (10.10.10.156:8000). Plan and status: OpenCloud `/samvada/PLAN.md`.
+- Known TODOs: width of incoming message bubbles; core needs `--ui-dir` to serve dist/ (core task).
