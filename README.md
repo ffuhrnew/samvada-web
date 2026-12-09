@@ -20,10 +20,17 @@ The core address for `dev` and `preview` comes from `SAMVADA_URL` (default `http
 
 The UI and the API must share one origin, because the core rejects cross-origin requests. Two ways:
 
-1. **From the core** (planned): `samvada --ui-dir /path/to/samvada-web/dist` serves the UI next to the API.
+1. **From the core:** `samvada --ui-dir /opt/samvada/ui` serves the UI next to the API. No Node needed on the server:
+   every release has a built `samvada-web-dist.tar.gz`:
+
+       mkdir -p /opt/samvada/ui
+       curl -L https://github.com/ffuhrnew/samvada-web/releases/latest/download/samvada-web-dist.tar.gz | tar -xz -C /opt/samvada/ui
+
 2. **Any web server** that serves `dist/` and proxies `/api` and `/ws` (WebSocket) to the core,
    e.g. Caddy: `handle /api/* { reverse_proxy core:8000 }`, `handle /ws { reverse_proxy core:8000 }`, `file_server`.
    For a quick look, `npm run preview` does exactly that.
+
+Release: push a tag `vX.Y.Z`; `.github/workflows/release.yml` builds and attaches the archive.
 
 ## Layout
 

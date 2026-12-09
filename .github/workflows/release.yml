@@ -1,0 +1,28 @@
+# What: build the web UI and attach it to a GitHub release as samvada-web-dist.tar.gz.
+# Why: servers running the core then need no Node; they download the archive and use --ui-dir.
+# How: push a tag like v0.1.0 (or start the workflow by hand); the archive contains index.html and assets/.
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: tar -czf samvada-web-dist.tar.gz -C dist .
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'latest' }}
+          files: samvada-web-dist.tar.gz
+          make_latest: true
