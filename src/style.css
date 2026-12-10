@@ -119,3 +119,19 @@ table.pages td { padding: 4px 6px; }
 .preview { min-height: 320px; }
 a.button { display: inline-block; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; text-decoration: none; color: inherit; }
 @media (max-width: 760px) { .editgrid { grid-template-columns: 1fr; } }
+
+/* plugin page nodes (keyvalue, bullets, progress, button) */
+dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0 0 14px; }
+dl.kv dt { color: var(--muted); }
+dl.kv dd { margin: 0; overflow-wrap: anywhere; }
+ul.bullets { margin: 0 0 14px; padding-left: 1.3em; }
+.progress { margin-bottom: 14px; }
+.progress .bar { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
+.progress .fill { height: 100%; background: var(--accent); transition: width .3s; }
+.progress .bar.unknown .fill { width: 30%; animation: indeterminate 1.2s ease-in-out infinite alternate; }
+@keyframes indeterminate { from { margin-left: 0; } to { margin-left: 70%; } }
+@media (prefers-reduced-motion: reduce) { .progress .bar.unknown .fill { animation: none; width: 100%; opacity: .4; } }
+.button-node { margin: 0 8px 14px 0; }
+.card label textarea, .card label select { width: 100%; font: inherit; }
+.card label .hint { display: block; }
+label.small.check { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }

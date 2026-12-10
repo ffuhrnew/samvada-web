@@ -2,7 +2,7 @@
 import { reactive } from "vue";
 
 export const state = reactive({
-  status: null, settings: null, propagation: null, node: null, nodePages: [],
+  status: null, settings: null, propagation: null, node: null, nodePages: [], nodeFiles: [],
   convs: [], peer: null, messages: [],
   announces: [], plugins: [], sidebar: [], pluginErrors: [],
   needToken: false, connected: false, toast: "",
@@ -92,6 +92,8 @@ export const pluginAction = (name, action, values) => call("POST", `/api/v1/plug
 export async function loadNode() {
   state.node = await call("GET", "/api/v1/node");
   state.nodePages = await call("GET", "/api/v1/node/pages");
+  // Older cores (before the file API) answer 404 here; the page editor must keep working then.
+  state.nodeFiles = await call("GET", "/api/v1/node/files").catch(() => []);
 }
 export const saveNode = (changes) =>
   call("PATCH", "/api/v1/node", changes).then((n) => { state.node = n; toast("Node saved"); return loadStatus(); }).catch(fail);
@@ -101,12 +103,42 @@ export const writeNodePage = (name, content) =>
 export const deleteNodePage = (name) =>
   call("DELETE", `/api/v1/node/pages/${encodeURIComponent(name)}`).then(loadNode).catch(fail);
 
+// Files the own node offers for download (request path /file/<name>); the body carries the bytes as base64, up to 500 kB.
+export const writeNodeFile = (name, content_base64) =>
+  call("PUT", `/api/v1/node/files/${encodeURIComponent(name)}`, { content_base64 }).then(() => { toast("File saved"); return loadNode(); });
+export const deleteNodeFile = (name) =>
+  call("DELETE", `/api/v1/node/files/${encodeURIComponent(name)}`).then(loadNode).catch(fail);
+
 // -- page browser (remote NomadNet nodes) ---------------------------------------------
 // Blocks while Reticulum finds a route and opens a link (can take up to a minute); errors come back as ApiError.
-export function browse(node, path, fields, vars) {
+// `identify` makes the core tell the node who we are (Reticulum link.identify) before the request.
+export function browse(node, path, fields, vars, identify = false) {
   if (fields && Object.keys(fields).length || vars && Object.keys(vars).length)
-    return call("POST", `/api/v1/pages/${node}`, { path, fields: fields || {}, vars: vars || {} });
-  return call("GET", `/api/v1/pages/${node}`, undefined, { path });
+    return call("POST", `/api/v1/pages/${node}`, { path, fields: fields || {}, vars: vars || {}, identify });
+  return call("GET", `/api/v1/pages/${node}`, undefined, { path, identify: identify ? 1 : undefined });
+}
+
+// Download a file of a remote node (GET /api/v1/files/{node}?path=/file/name, up to 10 MB, kept in memory).
+// A plain link cannot carry the Authorization header, so the bytes are fetched here and saved through a temporary blob URL.
+export async function downloadFile(node, path, identify = false) {
+  const url = new URL(`/api/v1/files/${node}`, location.origin);
+  url.searchParams.set("path", path);
+  if (identify) url.searchParams.set("identify", "1");
+  const r = await fetch(url, { headers: token ? { Authorization: "Bearer " + token } : {} });
+  if (r.status === 401) state.needToken = true;
+  if (!r.ok) {
+    let d = {}; try { d = await r.json(); } catch (e) { /* not JSON */ }
+    throw new ApiError(r.status, d.error || r.statusText, d.detail || "");
+  }
+  // The core names the download in Content-Disposition; fall back to the last path part.
+  const m = /filename="([^"]*)"/.exec(r.headers.get("Content-Disposition") || "");
+  const name = m ? m[1] : path.split("/").pop() || "download";
+  const blob = await r.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  return { name, size: blob.size };
 }
 
 // -- live events -----------------------------------------------------------------
@@ -133,6 +165,9 @@ async function onEvent(name, data) {
     await loadConvs();
     if (state.peer && data.peer === state.peer) await openPeer(state.peer);
     else if (name === "lxmf.received") toast("New message from " + nameOf(data.peer));
+  } else if (name === "announce.sent") {
+    // The core announced itself (first announce after startup or a manual/periodic one): refresh the readiness flag.
+    loadStatus().catch(() => {});
   } else if (name === "announce.received") {
     clearTimeout(annTimer);
     annTimer = setTimeout(() => listeners.forEach((fn) => fn("announces.changed", {})), 1500);

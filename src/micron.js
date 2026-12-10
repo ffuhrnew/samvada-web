@@ -138,7 +138,10 @@ export function resolveLink(target, currentNode) {
   if (i < 0) return { type: "unsupported", target: t };
   const node = i === 0 ? currentNode : low.slice(0, i);
   const path = t.slice(i + 1) || "/page/index.mu";
-  if (!node || !HASH32.test(node) || !path.startsWith("/page/")) return { type: "unsupported", target: t };
+  if (!node || !HASH32.test(node)) return { type: "unsupported", target: t };
+  // /file/... is a download (GET /api/v1/files/{node}); /page/... is a page. Anything else is not served by the core.
+  if (path.startsWith("/file/")) return { type: "file", node, path };
+  if (!path.startsWith("/page/")) return { type: "unsupported", target: t };
   return { type: "page", node, path };
 }
 

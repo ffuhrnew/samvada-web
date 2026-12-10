@@ -32,7 +32,7 @@ test("resolveLink: other node, same node, bare hash, lxmf, unsupported", () => {
   assert.deepEqual(resolveLink(":/page/y.mu", A), { type: "page", node: A, path: "/page/y.mu" });
   assert.deepEqual(resolveLink(B.toUpperCase(), A), { type: "page", node: B, path: "/page/index.mu" });
   assert.deepEqual(resolveLink(`lxmf@${B}`, A), { type: "lxmf", peer: B });
-  assert.equal(resolveLink(`${B}:/file/a.zip`, A).type, "unsupported");
+  assert.equal(resolveLink(`${B}:/file/a.zip`, A).type, "file");      // downloads since core API 1.0.0
   assert.equal(resolveLink("https://example.org", A).type, "unsupported");
 });
 
@@ -41,4 +41,10 @@ test("linkRequest: named fields, all fields, variables", () => {
   assert.deepEqual(linkRequest({ fields: ["name", "x=1"] }, values), { fields: { name: "Erika" }, vars: { x: "1" } });
   assert.deepEqual(linkRequest({ fields: ["*"] }, values), { fields: values, vars: {} });
   assert.deepEqual(linkRequest({ fields: [] }, values), { fields: {}, vars: {} });
+});
+
+test("resolveLink: /file/ paths are downloads, other paths stay unsupported", () => {
+  assert.deepEqual(resolveLink(A + ":/file/doc.pdf", null), { type: "file", node: A, path: "/file/doc.pdf" });
+  assert.deepEqual(resolveLink(":/file/a b.txt", B), { type: "file", node: B, path: "/file/a b.txt" });
+  assert.equal(resolveLink(A + ":/other/x", null).type, "unsupported");
 });
