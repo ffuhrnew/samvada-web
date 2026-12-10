@@ -2,7 +2,7 @@
 import { reactive } from "vue";
 
 export const state = reactive({
-  status: null, settings: null, propagation: null,
+  status: null, settings: null, propagation: null, node: null, nodePages: [],
   convs: [], peer: null, messages: [],
   announces: [], plugins: [], sidebar: [], pluginErrors: [],
   needToken: false, connected: false, toast: "",
@@ -88,6 +88,27 @@ export const setPlugin = (name, on) =>
 export const pluginPage = (name, path) => call("GET", `/api/v1/plugins/${name}/page`, undefined, { path });
 export const pluginAction = (name, action, values) => call("POST", `/api/v1/plugins/${name}/actions/${action}`, values);
 
+// -- hosted node (second name) and its pages ------------------------------------------
+export async function loadNode() {
+  state.node = await call("GET", "/api/v1/node");
+  state.nodePages = await call("GET", "/api/v1/node/pages");
+}
+export const saveNode = (changes) =>
+  call("PATCH", "/api/v1/node", changes).then((n) => { state.node = n; toast("Node saved"); return loadStatus(); }).catch(fail);
+export const readNodePage = (name) => call("GET", `/api/v1/node/pages/${encodeURIComponent(name)}`);
+export const writeNodePage = (name, content) =>
+  call("PUT", `/api/v1/node/pages/${encodeURIComponent(name)}`, { content }).then(() => { toast("Page saved"); return loadNode(); });
+export const deleteNodePage = (name) =>
+  call("DELETE", `/api/v1/node/pages/${encodeURIComponent(name)}`).then(loadNode).catch(fail);
+
+// -- page browser (remote NomadNet nodes) ---------------------------------------------
+// Blocks while Reticulum finds a route and opens a link (can take up to a minute); errors come back as ApiError.
+export function browse(node, path, fields, vars) {
+  if (fields && Object.keys(fields).length || vars && Object.keys(vars).length)
+    return call("POST", `/api/v1/pages/${node}`, { path, fields: fields || {}, vars: vars || {} });
+  return call("GET", `/api/v1/pages/${node}`, undefined, { path });
+}
+
 // -- live events -----------------------------------------------------------------
 let ws = null;
 let timer = null;
@@ -121,7 +142,7 @@ async function onEvent(name, data) {
 export async function start() {
   try {
     await loadStatus();
-    await Promise.all([loadConvs(), loadSettings(), loadPlugins()]);
+    await Promise.all([loadConvs(), loadSettings(), loadPlugins(), loadNode()]);
   } catch (e) { if (!state.needToken) fail(e); }
   if (ws) ws.close();
   connect();

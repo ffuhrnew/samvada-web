@@ -1,10 +1,11 @@
 <script setup>
 import { onMounted, ref, watch } from "vue";
-import { state, loadSettings, loadPlugins, saveSettings, announceNow, syncPropagation, setPlugin } from "../api.js";
+import { state, loadSettings, loadPlugins, loadNode, saveSettings, announceNow, syncPropagation, setPlugin } from "../api.js";
+import NodeSettings from "./NodeSettings.vue";
 
 const name = ref("");
 const interval = ref(0);
-onMounted(async () => { await Promise.all([loadSettings(), loadPlugins()]); });
+onMounted(async () => { await Promise.all([loadSettings(), loadPlugins(), loadNode()]); });
 watch(() => state.settings, (s) => { if (s) { name.value = s.display_name; interval.value = s.announce_interval_minutes; } }, { immediate: true });
 </script>
 
@@ -18,13 +19,14 @@ watch(() => state.settings, (s) => { if (s) { name.value = s.display_name; inter
         <dt>Identity</dt><dd class="mono">{{ state.status.identity_hash }}</dd>
         <dt>Announce</dt><dd>{{ state.status.announce_ready ? "ready" : "computing proof-of-work, the first announce follows" }}</dd>
       </dl>
-      <label>Display name <input v-model="name" /></label>
+      <label>Display name (shown in chats) <input v-model="name" /></label>
       <label>Announce interval in minutes (0 = only manually) <input v-model.number="interval" type="number" min="0" max="1440" /></label>
       <div class="row">
         <button class="primary" @click="saveSettings(name, interval)">Save</button>
         <button @click="announceNow">Announce now</button>
       </div>
     </div>
+    <NodeSettings />
     <div class="card" v-if="state.propagation">
       <h2>Propagation node</h2>
       <p>Preferred node: <span class="mono">{{ state.propagation.node || "none" }}</span></p>

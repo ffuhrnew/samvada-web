@@ -23,3 +23,22 @@ test("input fields", () => {
   assert.equal(inputs[1].checked, true);
   assert.equal(inputs[1].label, "I agree");
 });
+
+import { resolveLink, linkRequest } from "../src/micron.js";
+const A = "a".repeat(32), B = "b".repeat(32);
+
+test("resolveLink: other node, same node, bare hash, lxmf, unsupported", () => {
+  assert.deepEqual(resolveLink(`${B}:/page/x.mu`, A), { type: "page", node: B, path: "/page/x.mu" });
+  assert.deepEqual(resolveLink(":/page/y.mu", A), { type: "page", node: A, path: "/page/y.mu" });
+  assert.deepEqual(resolveLink(B.toUpperCase(), A), { type: "page", node: B, path: "/page/index.mu" });
+  assert.deepEqual(resolveLink(`lxmf@${B}`, A), { type: "lxmf", peer: B });
+  assert.equal(resolveLink(`${B}:/file/a.zip`, A).type, "unsupported");
+  assert.equal(resolveLink("https://example.org", A).type, "unsupported");
+});
+
+test("linkRequest: named fields, all fields, variables", () => {
+  const values = { name: "Erika", agree: "1" };
+  assert.deepEqual(linkRequest({ fields: ["name", "x=1"] }, values), { fields: { name: "Erika" }, vars: { x: "1" } });
+  assert.deepEqual(linkRequest({ fields: ["*"] }, values), { fields: values, vars: {} });
+  assert.deepEqual(linkRequest({ fields: [] }, values), { fields: {}, vars: {} });
+});

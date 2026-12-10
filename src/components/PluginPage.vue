@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref } from "vue";
 import { pluginPage, pluginAction, toast } from "../api.js";
 import Micron from "./Micron.vue";
+import { resolveLink } from "../micron.js";
 
 const props = defineProps({ plugin: String, path: String });
 const page = ref(null);
@@ -25,6 +26,13 @@ async function submit(i, node) {
     if (r.page) adopt(r.page); else await load();
   } catch (e) { toast(e.message); }
 }
+// Links in Micron blocks of plugin pages open in the page browser or a conversation, like on NomadNet pages.
+function follow(link) {
+  const r = resolveLink(link.target, null);
+  if (r.type === "page") location.hash = "#/web/" + r.node + r.path;
+  else if (r.type === "lxmf") location.hash = "#/conv/" + r.peer;
+  else toast("Not supported yet: " + link.target);
+}
 onMounted(load);
 </script>
 
@@ -34,7 +42,7 @@ onMounted(load);
     <template v-for="(n, i) in page.children" :key="i">
       <h2 v-if="n.type === 'heading'">{{ n.text }}</h2>
       <p v-else-if="n.type === 'text'" class="pre">{{ n.text }}</p>
-      <Micron v-else-if="n.type === 'micron'" :source="n.source" />
+      <Micron v-else-if="n.type === 'micron'" :source="n.source" @link="follow" />
       <div v-else-if="n.type === 'table'" class="tablewrap">
         <table>
           <thead><tr><th v-for="c in n.columns" :key="c">{{ c }}</th></tr></thead>

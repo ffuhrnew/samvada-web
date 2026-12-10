@@ -118,3 +118,41 @@ export function parse(source) {
   }
   return lines;
 }
+
+// -- links ---------------------------------------------------------------------------------------
+// What: turns a Micron link target into something a front end can act on.
+// Why: NomadNet pages link to other pages ("hash:/page/x.mu"), to the same node (":/page/x.mu"),
+//      to a bare node hash (its index page) or to an LXMF conversation ("lxmf@hash").
+// How: returns {type: "page", node, path} | {type: "lxmf", peer} | {type: "unsupported", target}.
+const HASH32 = /^[0-9a-f]{32}$/;
+
+export function resolveLink(target, currentNode) {
+  const t = (target || "").trim();
+  const low = t.toLowerCase();
+  if (low.startsWith("lxmf@")) {
+    const peer = low.slice(5);
+    return HASH32.test(peer) ? { type: "lxmf", peer } : { type: "unsupported", target: t };
+  }
+  if (HASH32.test(low)) return { type: "page", node: low, path: "/page/index.mu" };
+  const i = t.indexOf(":");
+  if (i < 0) return { type: "unsupported", target: t };
+  const node = i === 0 ? currentNode : low.slice(0, i);
+  const path = t.slice(i + 1) || "/page/index.mu";
+  if (!node || !HASH32.test(node) || !path.startsWith("/page/")) return { type: "unsupported", target: t };
+  return { type: "page", node, path };
+}
+
+// What: which form fields and link variables a link sends along.
+// Why: NomadNet links list the fields to submit ("*" = all of them) and fixed variables ("key=value").
+// How: `values` maps field name -> current value; returns {fields, vars} ready for POST /api/v1/pages/{node}.
+export function linkRequest(link, values) {
+  const fields = {};
+  const vars = {};
+  for (const f of link.fields || []) {
+    const eq = f.indexOf("=");
+    if (eq > 0) vars[f.slice(0, eq)] = f.slice(eq + 1);
+    else if (f === "*") Object.assign(fields, values);
+    else if (f in values) fields[f] = values[f];
+  }
+  return { fields, vars };
+}

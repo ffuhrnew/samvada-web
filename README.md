@@ -3,7 +3,8 @@
 Web UI (Vue 3 + Vite) for [samvada](https://github.com/ffuhrnew/samvada), a Reticulum / LXMF client core with plugins.
 
 The web UI is a **pure client of the core API** (HTTP `/api/v1` + WebSocket `/ws`). It is a static app:
-conversations, network/announce list, settings with plugin switches, and one sidebar entry per enabled plugin page.
+conversations, network/announce list, NomadNet page browser (Pages), settings with your own node (second name) and its
+page editor, plugin switches, and one sidebar entry per enabled plugin page.
 If the core runs with `--token`, the page asks for the token once and sends it with every call.
 
 ## Develop

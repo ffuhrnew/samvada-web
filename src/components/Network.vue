@@ -19,7 +19,7 @@ function ago(t) {
 function open(a) {
   if (a.aspect === "lxmf.delivery") location.hash = "#/conv/" + a.destination_hash;
   else if (a.aspect === "lxmf.propagation") setPropagation(a.destination_hash);
-  else alert("Page: " + a.destination_hash + ":/page/index.mu\n(the NomadNet page browser follows in M3)");
+  else location.hash = "#/web/" + a.destination_hash + "/page/index.mu";
 }
 const act = (a) => ({ "lxmf.delivery": "Message", "lxmf.propagation": "Use as propagation node" }[a.aspect] || "Open page");
 </script>
