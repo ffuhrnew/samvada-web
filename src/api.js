@@ -1,6 +1,7 @@
 // API client and shared state of the web UI.
 import { reactive } from "vue";
 import { isCancelled } from "./transfer.js";
+import { describeError, isNetworkError, shouldReloadOnOpen } from "./connection.js";
 
 export { isCancelled };
 
@@ -8,7 +9,7 @@ export const state = reactive({
   status: null, settings: null, propagation: null, node: null, nodePages: [], nodeFiles: [],
   convs: [], peer: null, messages: [],
   announces: [], plugins: [], sidebar: [], pluginErrors: [],
-  needToken: false, connected: false, toast: "",
+  needToken: false, tokenRejected: false, connected: false, everConnected: false, toast: "",
   progress: {},   // running transfers: id -> 0..1 (filled from transfer.progress events, see trackTransfer)
 });
 
@@ -17,6 +18,7 @@ try { token = sessionStorage.getItem("samvada_token") || ""; } catch (e) { /* pr
 
 export function setToken(t) {
   token = t.trim();
+  state.tokenRejected = false;
   try { sessionStorage.setItem("samvada_token", token); } catch (e) { /* ignore */ }
   state.needToken = false;
   start();
@@ -37,10 +39,17 @@ async function call(method, path, body, query) {
   const headers = {};
   if (token) headers.Authorization = "Bearer " + token;
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  const r = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  let r;
+  try {
+    r = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  } catch (e) {
+    // no answer at all: the core is stopped or the network is down; say so instead of the browser's "Failed to fetch"
+    if (isNetworkError(e)) throw new ApiError(0, "unreachable", describeError(e, !!token));
+    throw e;
+  }
   let data = {};
   try { data = await r.json(); } catch (e) { /* empty body */ }
-  if (r.status === 401) state.needToken = true;
+  if (r.status === 401) { state.needToken = true; state.tokenRejected = !!token; }
   if (!r.ok) throw new ApiError(r.status, data.error || r.statusText, data.detail || "");
   return data;
 }
@@ -165,13 +174,29 @@ function connect() {
   clearTimeout(timer);
   const url = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws" + (token ? "?token=" + encodeURIComponent(token) : "");
   ws = new WebSocket(url);
-  ws.onopen = () => { state.connected = true; };
+  ws.onopen = () => {
+    const reconnect = shouldReloadOnOpen(state.everConnected);
+    state.connected = true;
+    state.everConnected = true;
+    // events may have been missed while the connection was down: reload what the views show
+    if (reconnect) reloadAll();
+  };
   ws.onmessage = (m) => {
     let b; try { b = JSON.parse(m.data); } catch (e) { return; }
     onEvent(b.event, b.data || {});
     listeners.forEach((fn) => fn(b.event, b.data || {}));
   };
   ws.onclose = () => { state.connected = false; timer = setTimeout(connect, 3000); };
+}
+
+/** After a reconnect: load the lists again (events are hints, not a log) and tell the open views. */
+async function reloadAll() {
+  try {
+    await loadStatus();
+    await Promise.all([loadConvs(), loadSettings(), loadPlugins(), loadNode()]);
+    if (state.peer) await openPeer(state.peer);
+  } catch (e) { /* the next reconnect tries again; call() already set needToken on 401 */ }
+  listeners.forEach((fn) => fn("announces.changed", {}));
 }
 
 let annTimer = null;

@@ -40,6 +40,9 @@ const unread = computed(() => state.convs.reduce((n, c) => n + (c.unread || 0), 
       </div>
       <div class="status" :class="{ on: state.connected }" :title="state.connected ? 'connected' : 'not connected'"></div>
     </header>
+    <div v-if="state.everConnected && !state.connected" class="banner" role="status">
+      Connection to the core lost. Trying to reconnect …
+    </div>
 
     <div class="body">
       <nav class="side">
@@ -58,7 +61,8 @@ const unread = computed(() => state.convs.reduce((n, c) => n + (c.unread || 0), 
       <main class="main">
         <form v-if="state.needToken" class="card token" @submit.prevent="setToken(token)">
           <h2>Access token</h2>
-          <p>This core needs a token (<code>--token</code>).</p>
+          <p v-if="state.tokenRejected" class="error">The core did not accept this token. Check it and try again.</p>
+          <p v-else>This core needs a token (<code>--token</code>).</p>
           <input v-model="token" type="password" autofocus placeholder="Token" />
           <button class="primary">Connect</button>
         </form>

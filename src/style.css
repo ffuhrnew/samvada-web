@@ -142,3 +142,4 @@ label.small.check { display: inline-flex; gap: 4px; align-items: center; white-s
 .transfer progress { flex: 1; min-width: 120px; height: 8px; accent-color: var(--accent); }
 .cachenote { margin: 4px 0; font-size: 13px; }
 .cachenote a { color: var(--accent); }
+.banner { background: var(--text); color: var(--bg); padding: 6px 16px; font-size: 0.9rem; text-align: center; }
