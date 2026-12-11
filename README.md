@@ -11,7 +11,7 @@ If the core runs with `--token`, the page asks for the token once and sends it w
 
     npm install
     npm run dev          # http://localhost:5173, proxies /api and /ws to the core
-    npm test             # Micron parser tests (node:test)
+    npm test             # Micron parser and transfer helper tests (node:test)
     npm run build        # static files in dist/
 
 The core address for `dev` and `preview` comes from `SAMVADA_URL` (default `http://127.0.0.1:8000`), e.g.
@@ -40,13 +40,22 @@ Release: push a tag `vX.Y.Z`; `.github/workflows/release.yml` builds and attache
 | `src/api.js` | API client, WebSocket events, shared state |
 | `src/App.vue`, `src/components/` | views: conversations, network, settings, plugin pages, Micron |
 | `src/micron.js` | Micron markup parser, front-end independent |
+| `src/transfer.js` | transfer ids, cancel detection, cache wording, progress (pure helpers) |
 | `tests/` | unit tests |
 
 ## Contract
 
-The API is defined by the core repo. Until API v1 is written down there (OpenAPI + event docs),
-the reference is the core's `src/samvada/api.py` on `main`. This repo must only use what the API offers;
-missing features are requested in the core, not worked around here.
+The API is defined by the core repo ([`docs/api-v1.md`](https://github.com/ffuhrnew/samvada/blob/main/docs/api-v1.md),
+[`docs/openapi.json`](https://github.com/ffuhrnew/samvada/blob/main/docs/openapi.json),
+[`docs/plugin-api-v1.md`](https://github.com/ffuhrnew/samvada/blob/main/docs/plugin-api-v1.md)). It is frozen since 1.0.0
+(only additive changes); this UI follows **API 1.1.0** (page cache, transfer progress and abort) and ignores unknown
+fields and events. The UI only uses what the API offers; missing features are requested in the core, not worked around here.
+
+Page browser details (API 1.1.0): a cached page shows "From the cache, N s old." with a *Reload* link; the reload button
+and that link ask the node again (`refresh=1`), back/forward may use the cache. Every page load and download carries its
+own `transfer` id, shows a progress bar from `transfer.progress` events and has a *Cancel* button
+(`DELETE /api/v1/transfers/{id}`; the answer `409 cancelled` is shown as "Cancelled", not as an error). The core delivers
+a file as a whole (no byte streaming): the bar shows how much has arrived at the core.
 
 ## License
 

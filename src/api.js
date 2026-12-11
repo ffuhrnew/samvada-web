@@ -1,11 +1,15 @@
 // API client and shared state of the web UI.
 import { reactive } from "vue";
+import { isCancelled } from "./transfer.js";
+
+export { isCancelled };
 
 export const state = reactive({
   status: null, settings: null, propagation: null, node: null, nodePages: [], nodeFiles: [],
   convs: [], peer: null, messages: [],
   announces: [], plugins: [], sidebar: [], pluginErrors: [],
   needToken: false, connected: false, toast: "",
+  progress: {},   // running transfers: id -> 0..1 (filled from transfer.progress events, see trackTransfer)
 });
 
 let token = "";
@@ -112,18 +116,29 @@ export const deleteNodeFile = (name) =>
 // -- page browser (remote NomadNet nodes) ---------------------------------------------
 // Blocks while Reticulum finds a route and opens a link (can take up to a minute); errors come back as ApiError.
 // `identify` makes the core tell the node who we are (Reticulum link.identify) before the request.
-export function browse(node, path, fields, vars, identify = false) {
+// opts.refresh: skip the core's page cache (API 1.1.0); opts.transfer: our own id, so progress events arrive and
+// cancelTransfer(id) can abort the request (it then ends with ApiError 409 `cancelled`, see isCancelled).
+export function browse(node, path, fields, vars, identify = false, opts = {}) {
   if (fields && Object.keys(fields).length || vars && Object.keys(vars).length)
-    return call("POST", `/api/v1/pages/${node}`, { path, fields: fields || {}, vars: vars || {}, identify });
-  return call("GET", `/api/v1/pages/${node}`, undefined, { path, identify: identify ? 1 : undefined });
+    return call("POST", `/api/v1/pages/${node}`, { path, fields: fields || {}, vars: vars || {}, identify, transfer: opts.transfer });
+  return call("GET", `/api/v1/pages/${node}`, undefined,
+    { path, identify: identify ? 1 : undefined, refresh: opts.refresh ? 1 : undefined, transfer: opts.transfer });
 }
+
+// Progress of running transfers: trackTransfer(id) before the request, endTransfer(id) after it; in between
+// state.progress[id] follows the transfer.progress events (only tracked ids are kept, so nothing piles up).
+export function trackTransfer(id) { state.progress[id] = 0; }
+export function endTransfer(id) { delete state.progress[id]; }
+// Abort a running transfer. 404 means it is already over, which is fine.
+export const cancelTransfer = (id) => call("DELETE", `/api/v1/transfers/${encodeURIComponent(id)}`).catch((e) => { if (e.status !== 404) throw e; });
 
 // Download a file of a remote node (GET /api/v1/files/{node}?path=/file/name, up to 10 MB, kept in memory).
 // A plain link cannot carry the Authorization header, so the bytes are fetched here and saved through a temporary blob URL.
-export async function downloadFile(node, path, identify = false) {
+export async function downloadFile(node, path, identify = false, transfer = "") {
   const url = new URL(`/api/v1/files/${node}`, location.origin);
   url.searchParams.set("path", path);
   if (identify) url.searchParams.set("identify", "1");
+  if (transfer) url.searchParams.set("transfer", transfer);
   const r = await fetch(url, { headers: token ? { Authorization: "Bearer " + token } : {} });
   if (r.status === 401) state.needToken = true;
   if (!r.ok) {
@@ -165,6 +180,8 @@ async function onEvent(name, data) {
     await loadConvs();
     if (state.peer && data.peer === state.peer) await openPeer(state.peer);
     else if (name === "lxmf.received") toast("New message from " + nameOf(data.peer));
+  } else if (name === "transfer.progress") {
+    if (data.transfer in state.progress) state.progress[data.transfer] = data.progress;
   } else if (name === "announce.sent") {
     // The core announced itself (first announce after startup or a manual/periodic one): refresh the readiness flag.
     loadStatus().catch(() => {});

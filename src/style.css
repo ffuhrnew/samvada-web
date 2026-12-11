@@ -135,3 +135,10 @@ ul.bullets { margin: 0 0 14px; padding-left: 1.3em; }
 .card label textarea, .card label select { width: 100%; font: inherit; }
 .card label .hint { display: block; }
 label.small.check { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+
+/* transfers: progress bar and Cancel button next to the status text */
+.transfer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0; }
+.transfer .hint { margin: 0; }
+.transfer progress { flex: 1; min-width: 120px; height: 8px; accent-color: var(--accent); }
+.cachenote { margin: 4px 0; font-size: 13px; }
+.cachenote a { color: var(--accent); }
